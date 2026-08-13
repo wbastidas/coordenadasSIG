@@ -112,6 +112,31 @@ proyeccion esta trabajando bien.
 | Se ve pero no responde al pulsar "Ir" | Falta asignar el widget de mapa en la configuracion. |
 | El boton de Street View no abre nada | El navegador bloqueo la ventana emergente; permitala para el sitio o cambie el modo a "pestana nueva". |
 | Las coordenadas caen en otro lugar | Sistema de referencia equivocado, o X e Y invertidos. Verifique con el punto de prueba de Quito del paso 6. |
+| `TypeError: Cannot read properties of null (reading '_widgetLabel')` al arrastrarlo a la pagina | El archivo de traduccion del idioma activo no se pudo cargar. Vea la nota sobre el formato de las traducciones mas abajo. |
+
+Como salida rapida, si el error de `_widgetLabel` persiste, deje el widget solo en ingles:
+quite `"es"` de `translatedLocales` en `manifest.json` y borre los archivos `es.js`. La
+interfaz pasa a mostrarse en ingles, pero la carga queda garantizada.
+
+## Nota sobre los archivos de traduccion
+
+Los dos tipos de archivo de traduccion **no** tienen el mismo formato, y confundirlos impide
+que el widget cargue:
+
+- `translations/default.ts` es un modulo TypeScript normal (`export default { ... }`). El codigo
+  lo importa, asi que webpack lo compila junto con el resto del widget.
+- `translations/<locale>.js` (por ejemplo `es.js`) **debe ser JavaScript en formato SystemJS**:
+
+  ```js
+  System.register([], function (_export) {return {execute: function () {_export({
+    _widgetLabel: 'Ir a coordenadas'
+  })}}});
+  ```
+
+  Ningun modulo importa estos archivos: los carga el propio Experience Builder en tiempo de
+  ejecucion cuando el idioma de la aplicacion lo requiere. Un `.ts` que nadie importa nunca se
+  compila, el cargador no lo encuentra, recibe `null` y el widget falla al leer `_widgetLabel`.
+  Es el mismo formato que usa el ejemplo `translation` del SDK oficial.
 
 ## Configuracion
 
@@ -221,11 +246,11 @@ ir-a-coordenadas/
       utils/coordinate-parser.ts           lectura y formateo de coordenadas (logica pura)
       utils/arcgis.ts                      carga de modulos y proyeccion
       utils/street-view.ts                 construccion de URLs de Google
-      translations/{default,es}.ts
+      translations/default.ts, es.js
     setting/
       setting.tsx                          panel de configuracion
       presets.ts                           sistemas predefinidos para Ecuador
-      translations/{default,es}.ts
+      translations/default.ts, es.js
   tests/
     coordinate-parser.test.ts
     street-view.test.ts

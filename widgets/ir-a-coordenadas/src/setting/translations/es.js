@@ -1,4 +1,11 @@
-export default {
+// Traduccion al espanol.
+//
+// Los archivos de un locale se cargan en tiempo de ejecucion con SystemJS, no a traves
+// del grafo de modulos de webpack: ningun codigo los importa. Por eso deben ser .js con
+// formato System.register (igual que el ejemplo oficial del SDK) y no .ts con
+// "export default": un .ts que nadie importa nunca se compila, el cargador no lo
+// encuentra y el widget falla al leer _widgetLabel de un modulo nulo.
+System.register([], function (_export) {return {execute: function () {_export({
   sectionMap: 'Mapa',
   sectionModes: 'Modos de busqueda',
   sectionCoordinateSystems: 'Sistemas de referencia',
@@ -65,4 +72,4 @@ export default {
   extent_ymin: 'Lat min',
   extent_xmax: 'Lon max',
   extent_ymax: 'Lat max'
-}
+})}}});
