@@ -1,9 +1,8 @@
 /** @jsx jsx */
-import { React, jsx, css, type IntlShape } from 'jimu-core'
+import { React, jsx, css } from 'jimu-core'
 import type { AllWidgetSettingProps } from 'jimu-for-builder'
 import { MapWidgetSelector, SettingRow, SettingSection } from 'jimu-ui/advanced/setting-components'
 import { Button, Label, NumericInput, Option, Select, Switch, TextArea, TextInput } from 'jimu-ui'
-import { ColorPicker } from 'jimu-ui/basic/color-picker'
 import { InputMode, StreetViewMode, type Config, type CoordinateSystem, type IMConfig } from '../config'
 import defaultMessages from './translations/default'
 import { COORDINATE_SYSTEM_PRESETS } from './presets'
@@ -48,6 +47,15 @@ const settingStyle = css`
     opacity: 0.75;
     margin: 0.25rem 0 0;
   }
+  .color-field {
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--ref-palette-neutral-500, rgba(128, 128, 128, 0.35));
+    border-radius: 2px;
+    background: none;
+    cursor: pointer;
+  }
 `
 
 export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
@@ -56,7 +64,7 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
   const translate = React.useCallback((id: string) => {
     const defaultMessage = defaultMessages[id] ?? id
     if (!intl) return defaultMessage
-    return (intl as IntlShape).formatMessage({ id, defaultMessage })
+    return intl.formatMessage({ id, defaultMessage })
   }, [intl])
 
   const updateConfig = React.useCallback((next: IMConfig) => {
@@ -142,7 +150,7 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
           <SettingRow key={mode} label={translate(`mode_${mode}`)}>
             <Switch
               checked={enabledModes.includes(mode)}
-              onChange={(event, checked) => { toggleMode(mode, checked ?? event.target.checked) }}
+              onChange={evt => { toggleMode(mode, evt.currentTarget.checked) }}
             />
           </SettingRow>
         ))}
@@ -150,7 +158,7 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
           <Select
             size="sm"
             value={config?.defaultMode}
-            onChange={(event, value) => { setValue('defaultMode', (value ?? event?.target?.value) as InputMode) }}
+            onChange={evt => { setValue('defaultMode', selectValue(evt) as InputMode) }}
           >
             {enabledModes.map(mode => (
               <Option key={mode} value={mode}>{translate(`mode_${mode}`)}</Option>
@@ -281,7 +289,7 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
           <Select
             size="sm"
             value=""
-            onChange={(event, value) => { addPreset((value ?? event?.target?.value) as string) }}
+            onChange={evt => { addPreset(selectValue(evt) as string) }}
           >
             <Option value="">{translate('choosePreset')}</Option>
             {COORDINATE_SYSTEM_PRESETS.map(preset => (
@@ -294,8 +302,8 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
           <Select
             size="sm"
             value={config?.defaultCoordinateSystemId}
-            onChange={(event, value) => {
-              setValue('defaultCoordinateSystemId', (value ?? event?.target?.value) as string)
+            onChange={evt => {
+              setValue('defaultCoordinateSystemId', selectValue(evt) as string)
             }}
           >
             {systems.map(system => (
@@ -320,28 +328,31 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
         <SettingRow label={translate('keepPreviousResults')}>
           <Switch
             checked={config?.keepPreviousResults === true}
-            onChange={(event, checked) => { setValue('keepPreviousResults', checked ?? event.target.checked) }}
+            onChange={evt => { setValue('keepPreviousResults', evt.currentTarget.checked) }}
           />
         </SettingRow>
         <SettingRow label={translate('openMapPopup')}>
           <Switch
             checked={config?.openMapPopup !== false}
-            onChange={(event, checked) => { setValue('openMapPopup', checked ?? event.target.checked) }}
+            onChange={evt => { setValue('openMapPopup', evt.currentTarget.checked) }}
           />
         </SettingRow>
         <SettingRow label={translate('showResultPanel')}>
           <Switch
             checked={config?.showResultPanel !== false}
-            onChange={(event, checked) => { setValue('showResultPanel', checked ?? event.target.checked) }}
+            onChange={evt => { setValue('showResultPanel', evt.currentTarget.checked) }}
           />
         </SettingRow>
       </SettingSection>
 
       <SettingSection title={translate('sectionMarker')}>
         <SettingRow label={translate('markerColor')}>
-          <ColorPicker
-            color={config?.marker?.color ?? '#e60049'}
-            onChange={(color: string) => { setNested(['marker', 'color'], color) }}
+          <input
+            className="color-field"
+            type="color"
+            aria-label={translate('markerColor')}
+            value={config?.marker?.color ?? '#e60049'}
+            onChange={evt => { setNested(['marker', 'color'], evt.target.value) }}
           />
         </SettingRow>
         <SettingRow label={translate('markerSize')}>
@@ -355,9 +366,12 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
           />
         </SettingRow>
         <SettingRow label={translate('markerOutlineColor')}>
-          <ColorPicker
-            color={config?.marker?.outlineColor ?? '#ffffff'}
-            onChange={(color: string) => { setNested(['marker', 'outlineColor'], color) }}
+          <input
+            className="color-field"
+            type="color"
+            aria-label={translate('markerOutlineColor')}
+            value={config?.marker?.outlineColor ?? '#ffffff'}
+            onChange={evt => { setNested(['marker', 'outlineColor'], evt.target.value) }}
           />
         </SettingRow>
         <SettingRow label={translate('markerOutlineWidth')}>
@@ -376,7 +390,7 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
         <SettingRow label={translate('streetViewEnabled')}>
           <Switch
             checked={streetView?.enabled !== false}
-            onChange={(event, checked) => { setNested(['streetView', 'enabled'], checked ?? event.target.checked) }}
+            onChange={evt => { setNested(['streetView', 'enabled'], evt.currentTarget.checked) }}
           />
         </SettingRow>
         {streetView?.enabled !== false && (
@@ -385,8 +399,8 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
               <Select
                 size="sm"
                 value={streetView?.mode ?? StreetViewMode.PopupWindow}
-                onChange={(event, value) => {
-                  setNested(['streetView', 'mode'], (value ?? event?.target?.value) as StreetViewMode)
+                onChange={evt => {
+                  setNested(['streetView', 'mode'], selectValue(evt) as StreetViewMode)
                 }}
               >
                 <Option value={StreetViewMode.PopupWindow}>{translate('streetViewModePopupWindow')}</Option>
@@ -397,8 +411,8 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
             <SettingRow label={translate('streetViewAutoOpen')}>
               <Switch
                 checked={streetView?.autoOpen === true}
-                onChange={(event, checked) => {
-                  setNested(['streetView', 'autoOpen'], checked ?? event.target.checked)
+                onChange={evt => {
+                  setNested(['streetView', 'autoOpen'], evt.currentTarget.checked)
                 }}
               />
             </SettingRow>
@@ -483,8 +497,8 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
         <SettingRow label={translate('warnOutsideExtent')}>
           <Switch
             checked={config?.validation?.warnOutsideExtent === true}
-            onChange={(event, checked) => {
-              setNested(['validation', 'warnOutsideExtent'], checked ?? event.target.checked)
+            onChange={evt => {
+              setNested(['validation', 'warnOutsideExtent'], evt.currentTarget.checked)
             }}
           />
         </SettingRow>
@@ -519,6 +533,16 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
       </SettingSection>
     </div>
   )
+}
+
+/**
+ * Lee el valor seleccionado de un `Select` de jimu-ui.
+ *
+ * Se usa un manejador de un solo parametro, como en los ejemplos oficiales del SDK, porque una
+ * funcion con mas parametros de los que declara la firma no es asignable en TypeScript.
+ */
+function selectValue (evt: any): string {
+  return evt?.target?.value ?? evt?.currentTarget?.value
 }
 
 /** Evita ids duplicados al agregar dos veces el mismo sistema predefinido. */

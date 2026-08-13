@@ -24,19 +24,94 @@ El boton **Street View** abre Google Street View en la ubicacion. Por omision lo
 **ventana emergente independiente del navegador**, que no tapa la aplicacion y permite seguir
 usando el mapa mientras se mira el panorama.
 
-## Instalacion
+## Instalacion paso a paso
 
-Copie la carpeta del widget dentro de sus extensiones de Experience Builder Developer Edition:
+### 1. Comprobar la version de Experience Builder
+
+El widget declara `"exbVersion": "1.21.0"`. **Si su instalacion es de otra version, el
+constructor puede no cargarlo.** Consulte el campo `version` de `client/package.json` en su
+instalacion de Experience Builder y, si no es 1.21.0, edite `exbVersion` en
+[`manifest.json`](manifest.json) para que coincida:
+
+```sh
+grep '"version"' <ruta-a-exb>/client/package.json | head -1
+```
+
+El widget no usa APIs introducidas despues de 1.10, asi que funciona igual con versiones
+anteriores una vez ajustado ese numero.
+
+### 2. Colocar la carpeta en el sitio correcto
+
+La carpeta del widget debe quedar **directamente** bajo `client/your-extensions/widgets/`, con
+`manifest.json` en su raiz:
 
 ```sh
 cp -r widgets/ir-a-coordenadas <ruta-a-exb>/client/your-extensions/widgets/
 ```
 
-Reinicie el proceso de compilacion del cliente (`npm start` dentro de `client`). El widget
-aparece como **Ir a coordenadas** en la seccion de widgets personalizados del constructor.
+Compruebe que esta ruta existe; si no, el constructor no lo detectara:
 
-Probado contra la version **1.21** del SDK. Para versiones anteriores, ajuste `exbVersion`
-en `manifest.json`.
+```sh
+ls <ruta-a-exb>/client/your-extensions/widgets/ir-a-coordenadas/manifest.json
+```
+
+> **Error frecuente**: clonar este repositorio completo dentro de `your-extensions/`. Eso deja
+> el widget en `your-extensions/coordenadasSIG/widgets/ir-a-coordenadas`, un nivel mas abajo de
+> lo que se explora, y no aparecera. Si prefiere clonar el repositorio entero, hagalo como
+> repositorio de extensiones, es decir dentro de `client/` y no dentro de `your-extensions/`
+> (igual que el repositorio de ejemplos oficial, que se clona en `client/sdk-sample`).
+
+### 3. Reiniciar la compilacion del cliente
+
+Experience Builder explora las extensiones **al arrancar**: un widget agregado con el proceso
+en marcha no aparece hasta reiniciarlo.
+
+```sh
+cd <ruta-a-exb>/client
+# detenga el proceso en marcha con Ctrl+C
+npm start
+```
+
+Espere a que la consola muestre la compilacion terminada sin errores. Si aparece algun error de
+TypeScript o de webpack referido a `ir-a-coordenadas`, ese es el motivo por el que el widget no
+carga: el mensaje indica el archivo y la linea.
+
+### 4. Agregar el widget a la experiencia
+
+1. Abra el constructor (`https://localhost:3001`) y cree o abra una experiencia.
+2. Agregue primero un **widget de Mapa** a la pagina y asignele un mapa web.
+3. En el panel de widgets, seccion de widgets **personalizados**, arrastre **Ir a coordenadas**
+   a la pagina.
+
+Mientras no tenga un mapa asignado, el widget muestra el aviso "Seleccione un widget de mapa en
+la configuracion del widget": es lo esperado, no un error.
+
+### 5. Configurarlo
+
+Con el widget seleccionado, en el panel de configuracion:
+
+1. **Mapa**: elija el widget de mapa de la pagina. Este paso es obligatorio.
+2. **Sistemas de referencia**: quite los que no use y agregue los que necesite.
+3. **Google Street View**: elija el modo de apertura y, si va a usar la ventana emergente
+   dentro de la aplicacion, considere poner una clave de la Embed API.
+
+### 6. Comprobar que funciona
+
+En el modo **Lat / Lon** escriba `-0.180653` y `-78.467834` y pulse **Ir**: el mapa debe
+centrarse en el centro historico de Quito. El panel de resultados mostrara, para
+WGS 84 / UTM 17S, aproximadamente `781857.67, 9980012.77`; si escribe esos mismos valores en el
+modo **X / Y** debe caer en el mismo punto. Que ambos coincidan confirma que el motor de
+proyeccion esta trabajando bien.
+
+## Solucion de problemas
+
+| Sintoma | Causa habitual |
+| --- | --- |
+| No aparece en la lista de widgets del constructor | La carpeta no esta en `client/your-extensions/widgets/<widget>/` con `manifest.json` en su raiz, o no se reinicio `npm start`. |
+| Aparece pero no carga, o queda en blanco | Error de compilacion. Revise la consola donde corre `npm start` y la consola del navegador (F12). |
+| Se ve pero no responde al pulsar "Ir" | Falta asignar el widget de mapa en la configuracion. |
+| El boton de Street View no abre nada | El navegador bloqueo la ventana emergente; permitala para el sitio o cambie el modo a "pestana nueva". |
+| Las coordenadas caen en otro lugar | Sistema de referencia equivocado, o X e Y invertidos. Verifique con el punto de prueba de Quito del paso 6. |
 
 ## Configuracion
 

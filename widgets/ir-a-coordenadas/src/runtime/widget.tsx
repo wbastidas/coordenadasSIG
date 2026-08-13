@@ -1,5 +1,5 @@
 /** @jsx jsx */
-import { React, jsx, css, type AllWidgetProps, type IntlShape } from 'jimu-core'
+import { React, jsx, css, type AllWidgetProps } from 'jimu-core'
 import { JimuMapViewComponent, type JimuMapView } from 'jimu-arcgis'
 import { Button, Label, Modal, ModalBody, ModalHeader, Option, Select, TextArea, TextInput } from 'jimu-ui'
 import { InputMode, StreetViewMode, type CoordinateSystem, type IMConfig } from '../config'
@@ -165,7 +165,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
   const translate = React.useCallback<Translate>((id, values) => {
     const defaultMessage = defaultMessages[id] ?? id
     if (!intl) return defaultMessage
-    return (intl as IntlShape).formatMessage({ id, defaultMessage }, values as any)
+    return intl.formatMessage({ id, defaultMessage }, values as any)
   }, [intl])
 
   const coordinateSystems = React.useMemo<CoordinateSystem[]>(() => {
@@ -511,7 +511,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
                   id="ir-a-coordenadas-srs"
                   size="sm"
                   value={selectedSystem?.id}
-                  onChange={(event, value) => { setSystemId(value ?? event?.target?.value) }}
+                  onChange={evt => { setSystemId(selectValue(evt)) }}
                 >
                   {coordinateSystems.map(system => (
                     <Option key={system.id} value={system.id}>{system.label}</Option>
@@ -529,7 +529,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
                   size="sm"
                   className="w-100"
                   value={xValue}
-                  placeholder="778120.45"
+                  placeholder="781857.67"
                   onChange={event => { setXValue(event.target.value) }}
                   onKeyDown={handleKeyDown}
                 />
@@ -543,7 +543,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
                   size="sm"
                   className="w-100"
                   value={yValue}
-                  placeholder="9980025.10"
+                  placeholder="9980012.77"
                   onChange={event => { setYValue(event.target.value) }}
                   onKeyDown={handleKeyDown}
                 />
@@ -759,6 +759,11 @@ function Message (props: {
       )}
     </div>
   )
+}
+
+/** Lee el valor seleccionado de un `Select` de jimu-ui (ver nota en el panel de configuracion). */
+function selectValue (evt: any): string {
+  return evt?.target?.value ?? evt?.currentTarget?.value
 }
 
 function modeLabelKey (mode: InputMode): string {
