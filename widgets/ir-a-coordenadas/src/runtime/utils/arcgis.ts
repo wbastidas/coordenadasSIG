@@ -3,38 +3,154 @@ import type { CoordinateSystem } from '../../config'
 
 export const WGS84_WKID = 4326
 
+/** Tiempo maximo de espera al tantear una API de proyeccion antes de probar la otra. */
+const ENGINE_PROBE_TIMEOUT = 12000
+
 export interface ArcGISModules {
   Point: typeof __esri.Point
   Graphic: typeof __esri.Graphic
   SpatialReference: typeof __esri.SpatialReference
-  projection: __esri.projection
+}
+
+/**
+ * Fachada sobre las dos APIs de proyeccion del SDK, para que el resto del widget no dependa
+ * de cual esta disponible.
+ *
+ * - SDK 4.32 y posteriores (incluido 5.x): `esri/geometry/operators/projectOperator`.
+ * - SDK anteriores a 4.32: `esri/geometry/projection`, eliminado en la version 5.
+ */
+export interface ProjectionEngine {
+  /** Identificador de la API en uso; util para depurar. */
+  readonly kind: 'operator' | 'legacy'
+  project: (
+    point: __esri.Point,
+    outSpatialReference: __esri.SpatialReference,
+    transformation?: any
+  ) => __esri.Point
+  /** Transformacion geografica predeterminada entre dos sistemas, o null si no hace falta. */
+  getDefaultTransformation: (
+    inSpatialReference: __esri.SpatialReference,
+    outSpatialReference: __esri.SpatialReference
+  ) => any
+  /** Construye una transformacion a partir del WKID indicado en la configuracion. */
+  createTransformation: (wkid: number) => any
 }
 
 let modulesPromise: Promise<ArcGISModules> | null = null
+let enginePromise: Promise<ProjectionEngine> | null = null
 
-/**
- * Carga bajo demanda (y una sola vez) los modulos del SDK de ArcGIS que necesita el widget.
- * El motor de proyeccion se inicializa aqui para que `projectPoint` sea sincrono despues.
- */
+/** Carga bajo demanda (y una sola vez) los modulos del SDK que no cambiaron entre versiones. */
 export async function loadModules (): Promise<ArcGISModules> {
   if (!modulesPromise) {
     modulesPromise = loadArcGISJSAPIModules([
       'esri/geometry/Point',
       'esri/Graphic',
-      'esri/geometry/SpatialReference',
-      'esri/geometry/projection'
-    ]).then(async ([Point, Graphic, SpatialReference, projection]) => {
-      // En versiones recientes del SDK el motor ya viene cargado, pero `load()` sigue siendo seguro.
-      if (typeof projection.load === 'function') {
-        await projection.load()
-      }
-      return { Point, Graphic, SpatialReference, projection }
-    }).catch(error => {
-      modulesPromise = null // permite reintentar si fallo la descarga
-      throw error
-    })
+      'esri/geometry/SpatialReference'
+    ]).then(([Point, Graphic, SpatialReference]) => ({ Point, Graphic, SpatialReference }))
+      .catch(error => {
+        modulesPromise = null // permite reintentar si fallo la descarga
+        throw error
+      })
   }
   return modulesPromise
+}
+
+/**
+ * Un modulo inexistente hace que el cargador de dojo emita un error de script. Normalmente eso
+ * rechaza la promesa, pero no esta garantizado, asi que se acota la espera para poder pasar a la
+ * otra API en lugar de quedar colgado.
+ */
+async function withTimeout<T> (promise: Promise<T>, milliseconds: number): Promise<T> {
+  let timer: any
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => { reject(new Error('timeout')) }, milliseconds)
+      })
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** API de operadores, presente desde la version 4.32 del SDK y unica disponible en la 5.x. */
+async function loadOperatorEngine (): Promise<ProjectionEngine> {
+  const [projectOperator, transformationUtils, GeographicTransformation, GeographicTransformationStep] =
+    await loadArcGISJSAPIModules([
+      'esri/geometry/operators/projectOperator',
+      'esri/geometry/operators/support/geographicTransformationUtils',
+      'esri/geometry/operators/support/GeographicTransformation',
+      'esri/geometry/operators/support/GeographicTransformationStep'
+    ])
+
+  // Los operadores se apoyan en WebAssembly: hay que cargarlos antes de usarlos.
+  if (!projectOperator.isLoaded()) await projectOperator.load()
+  if (!transformationUtils.isLoaded()) await transformationUtils.load()
+
+  return {
+    kind: 'operator',
+    project: (point, outSpatialReference, transformation) => {
+      const options = transformation ? { geographicTransformation: transformation } : undefined
+      return projectOperator.execute(point, outSpatialReference, options) as __esri.Point
+    },
+    getDefaultTransformation: (inSpatialReference, outSpatialReference) =>
+      transformationUtils.getTransformation(inSpatialReference, outSpatialReference),
+    createTransformation: (wkid: number) =>
+      new GeographicTransformation({ steps: [new GeographicTransformationStep({ wkid })] })
+  }
+}
+
+/** API anterior a 4.32, que la version 5 del SDK ya no incluye. */
+async function loadLegacyEngine (): Promise<ProjectionEngine> {
+  const [projection, GeographicTransformation, GeographicTransformationStep] =
+    await loadArcGISJSAPIModules([
+      'esri/geometry/projection',
+      'esri/geometry/support/GeographicTransformation',
+      'esri/geometry/support/GeographicTransformationStep'
+    ])
+
+  if (typeof projection.load === 'function') await projection.load()
+
+  return {
+    kind: 'legacy',
+    project: (point, outSpatialReference, transformation) => {
+      const projected = projection.project(point, outSpatialReference, transformation)
+      return (Array.isArray(projected) ? projected[0] : projected) as __esri.Point
+    },
+    getDefaultTransformation: (inSpatialReference, outSpatialReference) => (
+      typeof projection.getTransformation === 'function'
+        ? projection.getTransformation(inSpatialReference, outSpatialReference)
+        : null
+    ),
+    createTransformation: (wkid: number) =>
+      new GeographicTransformation({ steps: [new GeographicTransformationStep({ wkid })] })
+  }
+}
+
+/**
+ * Devuelve el motor de proyeccion disponible en esta version del SDK.
+ *
+ * Se intenta primero la API de operadores porque es la unica que existe en la version 5, y se
+ * recurre a la anterior solo si no esta, es decir en instalaciones con un SDK previo al 4.32.
+ */
+export async function loadProjectionEngine (): Promise<ProjectionEngine> {
+  if (!enginePromise) {
+    enginePromise = withTimeout(loadOperatorEngine(), ENGINE_PROBE_TIMEOUT)
+      .catch(async operatorError => {
+        console.warn(
+          '[ir-a-coordenadas] No se pudo usar esri/geometry/operators/projectOperator; ' +
+          'se intenta con esri/geometry/projection (SDK anterior a 4.32).',
+          operatorError
+        )
+        return await loadLegacyEngine()
+      })
+      .catch(error => {
+        enginePromise = null // permite reintentar en la siguiente busqueda
+        throw error
+      })
+  }
+  return enginePromise
 }
 
 /** Construye una SpatialReference a partir de la configuracion del sistema (WKT tiene prioridad). */
@@ -67,27 +183,16 @@ export async function projectPoint (
   outSpatialReference: __esri.SpatialReference,
   transformationWkid?: number
 ): Promise<__esri.Point> {
-  const { projection } = await loadModules()
-
   if (isSameSpatialReference(point.spatialReference, outSpatialReference)) {
     return point
   }
 
-  let transformation: __esri.GeographicTransformation = null
-  if (transformationWkid != null && Number.isFinite(transformationWkid) && transformationWkid > 0) {
-    const [GeographicTransformation, GeographicTransformationStep] = await loadArcGISJSAPIModules([
-      'esri/geometry/support/GeographicTransformation',
-      'esri/geometry/support/GeographicTransformationStep'
-    ])
-    transformation = new GeographicTransformation({
-      steps: [new GeographicTransformationStep({ wkid: transformationWkid })]
-    })
-  } else if (typeof projection.getTransformation === 'function') {
-    transformation = projection.getTransformation(point.spatialReference, outSpatialReference)
-  }
+  const engine = await loadProjectionEngine()
+  const transformation = transformationWkid != null && Number.isFinite(transformationWkid) && transformationWkid > 0
+    ? engine.createTransformation(transformationWkid)
+    : engine.getDefaultTransformation(point.spatialReference, outSpatialReference)
 
-  const projected = projection.project(point, outSpatialReference, transformation)
-  const result = (Array.isArray(projected) ? projected[0] : projected) as __esri.Point
+  const result = engine.project(point, outSpatialReference, transformation)
   if (!result || !Number.isFinite(result.x) || !Number.isFinite(result.y)) {
     throw new Error('projection-failed')
   }

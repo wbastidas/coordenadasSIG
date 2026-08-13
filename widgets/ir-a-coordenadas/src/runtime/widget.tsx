@@ -8,7 +8,9 @@ import {
   formatFixed, isInsideExtent, parseCoordinatePair, parseGoogleMapsInput, parseNumber, toDdm, toDms,
   type Extent, type ParseOptions
 } from './utils/coordinate-parser'
-import { WGS84_WKID, buildMarkerSymbol, buildSpatialReference, loadModules, projectPoint } from './utils/arcgis'
+import {
+  WGS84_WKID, buildMarkerSymbol, buildSpatialReference, loadModules, loadProjectionEngine, projectPoint
+} from './utils/arcgis'
 import {
   buildGoogleMapsUrl, buildStreetViewEmbedUrl, buildStreetViewPageUrl, buildStreetViewWindowUrl,
   openExternal, openStreetViewWindow
@@ -226,6 +228,12 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
 
   // Al quitar el widget del layout no deben quedar puntos huerfanos en el mapa.
   React.useEffect(() => clearGraphics, [clearGraphics])
+
+  // El motor de proyeccion se apoya en WebAssembly y tarda en cargar: se adelanta su carga
+  // para que la primera busqueda no tenga que esperarla.
+  React.useEffect(() => {
+    void loadProjectionEngine().catch(() => undefined)
+  }, [])
 
   const selectedSystem = React.useMemo(
     () => coordinateSystems.find(item => item.id === systemId) ?? coordinateSystems[0],

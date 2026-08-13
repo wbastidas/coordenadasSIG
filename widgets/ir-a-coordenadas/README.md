@@ -40,6 +40,11 @@ grep '"version"' <ruta-a-exb>/client/package.json | head -1
 El widget no usa APIs introducidas despues de 1.10, asi que funciona igual con versiones
 anteriores una vez ajustado ese numero.
 
+En cuanto al ArcGIS Maps SDK que trae cada version de Experience Builder, el widget detecta en
+tiempo de ejecucion cual de las dos APIs de proyeccion esta disponible: usa
+`esri/geometry/operators/projectOperator` (SDK 4.32 y posteriores, incluida la serie 5.x) y
+recurre a `esri/geometry/projection` en instalaciones con un SDK anterior a 4.32.
+
 ### 2. Colocar la carpeta en el sitio correcto
 
 La carpeta del widget debe quedar **directamente** bajo `client/your-extensions/widgets/`, con
@@ -113,6 +118,7 @@ proyeccion esta trabajando bien.
 | El boton de Street View no abre nada | El navegador bloqueo la ventana emergente; permitala para el sitio o cambie el modo a "pestana nueva". |
 | Las coordenadas caen en otro lugar | Sistema de referencia equivocado, o X e Y invertidos. Verifique con el punto de prueba de Quito del paso 6. |
 | `TypeError: Cannot read properties of null (reading '_widgetLabel')` al arrastrarlo a la pagina | El archivo de traduccion del idioma activo no se pudo cargar. Vea la nota sobre el formato de las traducciones mas abajo. |
+| `404` de `esri/geometry/projection.js` al buscar una coordenada | Version del widget anterior a esta. Ese modulo se elimino en el ArcGIS Maps SDK 5; actualice el widget, que ya usa la API de operadores. |
 
 Como salida rapida, si el error de `_widgetLabel` persiste, deje el widget solo en ingles:
 quite `"es"` de `translatedLocales` en `manifest.json` y borre los archivos `es.js`. La
@@ -268,8 +274,8 @@ npm test -- ir-a-coordenadas
 
 ## Notas
 
-- La conversion entre sistemas se hace en el navegador con `esri/geometry/projection`; no se
-  envia ninguna coordenada a servicios externos.
+- La conversion entre sistemas se hace en el navegador, con la API de proyeccion que exponga el
+  SDK instalado; no se envia ninguna coordenada a servicios externos.
 - Los enlaces cortos de Google (`maps.app.goo.gl`) no se pueden resolver sin una peticion de
   red al dominio de Google, por lo que el widget pide la URL completa. Lo mismo ocurre con los
   Plus Codes.
