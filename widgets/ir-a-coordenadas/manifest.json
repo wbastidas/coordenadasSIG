@@ -1,0 +1,21 @@
+{
+  "name": "ir-a-coordenadas",
+  "label": "Ir a coordenadas",
+  "type": "widget",
+  "version": "1.0.0",
+  "exbVersion": "1.21.0",
+  "author": "coordenadasSIG",
+  "description": "Navega el mapa hacia una ubicacion indicada por coordenadas proyectadas (UTM/TMQ u otro sistema configurable), por latitud/longitud, o pegando texto o enlaces de Google Maps. Incluye apertura de Google Street View en la ubicacion encontrada.",
+  "copyright": "",
+  "license": "http://www.apache.org/licenses/LICENSE-2.0",
+  "dependency": "jimu-arcgis",
+  "properties": {},
+  "translatedLocales": [
+    "en",
+    "es"
+  ],
+  "defaultSize": {
+    "width": 380,
+    "height": 520
+  }
+}

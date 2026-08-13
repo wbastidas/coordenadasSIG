@@ -1,0 +1,70 @@
+{
+  "coordinateSystems": [
+    {
+      "id": "wgs84-utm-17s",
+      "label": "WGS 84 / UTM 17S (EPSG:32717)",
+      "wkid": 32717,
+      "xLabel": "Este (X)",
+      "yLabel": "Norte (Y)",
+      "decimals": 2
+    },
+    {
+      "id": "wgs84-utm-17n",
+      "label": "WGS 84 / UTM 17N (EPSG:32617)",
+      "wkid": 32617,
+      "xLabel": "Este (X)",
+      "yLabel": "Norte (Y)",
+      "decimals": 2
+    },
+    {
+      "id": "psad56-utm-17s",
+      "label": "PSAD56 / UTM 17S (EPSG:24877)",
+      "wkid": 24877,
+      "xLabel": "Este (X)",
+      "yLabel": "Norte (Y)",
+      "decimals": 2
+    },
+    {
+      "id": "sirgas2000-utm-17s",
+      "label": "SIRGAS 2000 / UTM 17S (EPSG:31977)",
+      "wkid": 31977,
+      "xLabel": "Este (X)",
+      "yLabel": "Norte (Y)",
+      "decimals": 2
+    }
+  ],
+  "defaultCoordinateSystemId": "wgs84-utm-17s",
+  "enabledModes": ["projected", "latlon", "googleMaps"],
+  "defaultMode": "projected",
+  "zoomScale": 2500,
+  "keepPreviousResults": false,
+  "openMapPopup": true,
+  "showResultPanel": true,
+  "marker": {
+    "color": "#e60049",
+    "size": 12,
+    "outlineColor": "#ffffff",
+    "outlineWidth": 1.5
+  },
+  "streetView": {
+    "enabled": true,
+    "mode": "popupWindow",
+    "autoOpen": false,
+    "apiKey": "",
+    "heading": 0,
+    "pitch": 0,
+    "fov": 90,
+    "windowWidth": 900,
+    "windowHeight": 600
+  },
+  "validation": {
+    "warnOutsideExtent": true,
+    "extentLabel": "Ecuador",
+    "extent": {
+      "xmin": -92.5,
+      "ymin": -5.2,
+      "xmax": -75.0,
+      "ymax": 2.0
+    }
+  }
+}
