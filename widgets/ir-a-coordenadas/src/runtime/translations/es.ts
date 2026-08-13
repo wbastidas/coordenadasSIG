@@ -36,6 +36,7 @@ export default {
   selectMapHint: 'Seleccione un widget de mapa en la configuracion del widget.',
   infoSwapped: 'Los valores se leyeron en orden inverso (longitud primero) y se intercambiaron.',
   warningOutsideExtent: 'La ubicacion esta fuera del area de interes ({area}).',
+  warningPopupBlocked: 'El navegador bloqueo la ventana de Street View. Permita las ventanas emergentes para este sitio o use el boton de abajo.',
 
   errorEmptyInput: 'Ingrese una coordenada antes de continuar.',
   errorNoMap: 'El mapa aun no esta listo. Intente nuevamente en unos segundos.',

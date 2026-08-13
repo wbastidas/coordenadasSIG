@@ -20,8 +20,9 @@ Al ubicar el punto, el widget centra el mapa a la escala configurada, dibuja un 
 abre la ventana emergente con la coordenada y muestra un panel con la conversion a
 grados decimales, GMS, GM y a cada sistema configurado (con boton de copiar).
 
-El boton **Street View** abre Google Street View en la ubicacion, ya sea en una ventana
-emergente dentro de la aplicacion o en una pestana nueva del navegador.
+El boton **Street View** abre Google Street View en la ubicacion. Por omision lo hace en una
+**ventana emergente independiente del navegador**, que no tapa la aplicacion y permite seguir
+usando el mapa mientras se mira el panorama.
 
 ## Instalacion
 
@@ -50,7 +51,7 @@ Toda la configuracion se edita desde el panel del constructor y se guarda en `co
 | Navegacion | `keepPreviousResults` | Mantiene los puntos anteriores dibujados. |
 | Navegacion | `openMapPopup`, `showResultPanel` | Ventana emergente del mapa y panel de resultados. |
 | Simbolo del punto | `marker` | Color, tamano y borde del punto dibujado. |
-| Street View | `streetView` | Boton habilitado, modo de apertura, clave de API y encuadre. |
+| Street View | `streetView` | Boton habilitado, modo de apertura, apertura automatica, tamano de ventana, clave de API y encuadre. |
 | Area de interes | `validation` | Rectangulo en grados usado para avisar y para desambiguar el orden. |
 
 ### Sistemas de referencia
@@ -97,16 +98,32 @@ PROJCS["TMQ",
 
 ### Google Street View
 
-- **Ventana emergente dentro de la aplicacion**: con una clave de la
-  [Google Maps Embed API](https://developers.google.com/maps/documentation/embed/get-started)
-  se usa el punto final oficial `embed/v1/streetview`. Sin clave se recurre al visor publico
-  de Google (`output=svembed`), que funciona pero no forma parte de la API documentada y
-  puede dejar de estar disponible.
-- **Pestana nueva del navegador**: usa las
-  [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
-  oficiales (`map_action=pano`), sin necesidad de clave.
+Hay tres formas de abrirlo (`streetView.mode`):
+
+- **Ventana independiente del navegador** (`popupWindow`, predeterminada): abre una ventana
+  emergente aparte, con el tamano configurado en `windowWidth` / `windowHeight`, que deja la
+  aplicacion y el mapa completamente visibles. Se reutiliza siempre **la misma ventana**: al
+  ubicar un punto nuevo, la ventana ya abierta se actualiza sola y pasa a mostrar el panorama
+  del punto nuevo, sin abrir ventanas adicionales ni volver a chocar con el bloqueador de
+  emergentes.
+- **Ventana emergente dentro de la aplicacion** (`modal`): un modal con el panorama incrustado.
+- **Pestana nueva del navegador** (`newTab`).
+
+Con una clave de la
+[Google Maps Embed API](https://developers.google.com/maps/documentation/embed/get-started)
+se usa el punto final oficial `embed/v1/streetview`. Sin clave, la ventana independiente y la
+pestana nueva usan las
+[Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
+oficiales (`map_action=pano`), y el modal recurre al visor publico de Google
+(`output=svembed`), que funciona pero no forma parte de la API documentada.
 
 `heading`, `pitch` y `fov` controlan el encuadre inicial del panorama.
+
+Con **`autoOpen`** activado, Street View se abre solo al ubicar cada punto, sin pulsar el boton.
+Tenga en cuenta que los navegadores bloquean las ventanas emergentes que no nacen de un clic
+directo: la primera apertura automatica puede quedar bloqueada hasta que se permitan las
+ventanas emergentes para el sitio. Cuando eso ocurre, el widget lo avisa y ofrece un boton
+para abrir el panorama manualmente.
 
 ### Area de interes
 
@@ -134,16 +151,19 @@ ir-a-coordenadas/
       setting.tsx                          panel de configuracion
       presets.ts                           sistemas predefinidos para Ecuador
       translations/{default,es}.ts
-  tests/coordinate-parser.test.ts
+  tests/
+    coordinate-parser.test.ts
+    street-view.test.ts
 ```
 
 ## Pruebas
 
-Las pruebas cubren la lectura de coordenadas (la parte con mas casos borde) y no dependen
-de React ni del SDK de ArcGIS. Desde la carpeta `client` de Experience Builder:
+Las pruebas cubren la lectura de coordenadas (la parte con mas casos borde) y la construccion
+de las URL de Google; no dependen de React ni del SDK de ArcGIS. Desde la carpeta `client` de
+Experience Builder:
 
 ```sh
-npm test -- coordinate-parser
+npm test -- ir-a-coordenadas
 ```
 
 ## Notas

@@ -384,16 +384,56 @@ export default function Setting (props: AllWidgetSettingProps<IMConfig>) {
             <SettingRow label={translate('streetViewMode')} flow="wrap">
               <Select
                 size="sm"
-                value={streetView?.mode ?? StreetViewMode.Modal}
+                value={streetView?.mode ?? StreetViewMode.PopupWindow}
                 onChange={(event, value) => {
                   setNested(['streetView', 'mode'], (value ?? event?.target?.value) as StreetViewMode)
                 }}
               >
+                <Option value={StreetViewMode.PopupWindow}>{translate('streetViewModePopupWindow')}</Option>
                 <Option value={StreetViewMode.Modal}>{translate('streetViewModeModal')}</Option>
                 <Option value={StreetViewMode.NewTab}>{translate('streetViewModeNewTab')}</Option>
               </Select>
             </SettingRow>
-            {streetView?.mode === StreetViewMode.Modal && (
+            <SettingRow label={translate('streetViewAutoOpen')}>
+              <Switch
+                checked={streetView?.autoOpen === true}
+                onChange={(event, checked) => {
+                  setNested(['streetView', 'autoOpen'], checked ?? event.target.checked)
+                }}
+              />
+            </SettingRow>
+            {streetView?.mode === StreetViewMode.PopupWindow && (
+              <SettingRow label={translate('streetViewWindowSize')} flow="wrap">
+                <div className="inline-fields w-100">
+                  <div>
+                    <Label className="sub-label">{translate('streetViewWindowWidth')}</Label>
+                    <NumericInput
+                      size="sm"
+                      className="w-100"
+                      min={320}
+                      max={3840}
+                      step={50}
+                      value={streetView?.windowWidth ?? 900}
+                      onChange={value => { setNested(['streetView', 'windowWidth'], value) }}
+                    />
+                  </div>
+                  <div>
+                    <Label className="sub-label">{translate('streetViewWindowHeight')}</Label>
+                    <NumericInput
+                      size="sm"
+                      className="w-100"
+                      min={240}
+                      max={2160}
+                      step={50}
+                      value={streetView?.windowHeight ?? 600}
+                      onChange={value => { setNested(['streetView', 'windowHeight'], value) }}
+                    />
+                  </div>
+                </div>
+                <p className="hint">{translate('streetViewPopupHint')}</p>
+              </SettingRow>
+            )}
+            {streetView?.mode !== StreetViewMode.NewTab && (
               <SettingRow label={translate('streetViewApiKey')} flow="wrap">
                 <TextInput
                   size="sm"

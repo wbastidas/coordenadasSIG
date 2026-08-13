@@ -12,6 +12,8 @@ export enum InputMode {
 
 /** Como se muestra Google Street View. */
 export enum StreetViewMode {
+  /** Abre una ventana emergente independiente del navegador, sin tapar la aplicacion. */
+  PopupWindow = 'popupWindow',
   /** Abre Google Maps en una pestana nueva del navegador. */
   NewTab = 'newTab',
   /** Abre un popup (modal) dentro de la aplicacion con Street View embebido. */
@@ -51,11 +53,16 @@ export interface MarkerConfig {
 export interface StreetViewConfig {
   enabled: boolean
   mode: StreetViewMode
+  /** Abre Street View automaticamente al ubicar un punto, sin pulsar el boton. */
+  autoOpen: boolean
   /** Clave de la Google Maps Embed API. Opcional: sin clave se usa el visor publico de Google. */
   apiKey: string
   heading: number
   pitch: number
   fov: number
+  /** Tamano inicial de la ventana independiente, en pixeles. */
+  windowWidth: number
+  windowHeight: number
 }
 
 /** Rectangulo en grados decimales WGS 84 usado para avisar de coordenadas fuera del area de interes. */

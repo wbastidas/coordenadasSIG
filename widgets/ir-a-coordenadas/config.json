@@ -48,11 +48,14 @@
   },
   "streetView": {
     "enabled": true,
-    "mode": "modal",
+    "mode": "popupWindow",
+    "autoOpen": false,
     "apiKey": "",
     "heading": 0,
     "pitch": 0,
-    "fov": 90
+    "fov": 90,
+    "windowWidth": 900,
+    "windowHeight": 600
   },
   "validation": {
     "warnOutsideExtent": true,

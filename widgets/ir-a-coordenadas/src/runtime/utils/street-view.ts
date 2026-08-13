@@ -74,6 +74,63 @@ export function buildStreetViewEmbedUrl (lat: number, lon: number, config?: Stre
   return `https://maps.google.com/maps?${params.toString()}`
 }
 
+/**
+ * URL adecuada para una ventana independiente (documento de primer nivel).
+ *
+ * Con clave se usa el visor incrustado de la Embed API, que ocupa toda la ventana y muestra
+ * solo el panorama. Sin clave se abre Google Maps en modo panorama, que es la URL oficial
+ * y no depende del punto final no documentado que se usa dentro del iframe.
+ */
+export function buildStreetViewWindowUrl (lat: number, lon: number, config?: StreetViewConfig): string {
+  const apiKey = (config?.apiKey ?? '').trim()
+  return apiKey !== ''
+    ? buildStreetViewEmbedUrl(lat, lon, config)
+    : buildStreetViewPageUrl(lat, lon, config)
+}
+
+/** Nombre de la ventana emergente: permite reutilizar siempre la misma. */
+export const STREET_VIEW_WINDOW_NAME = 'irACoordenadasStreetView'
+
+const DEFAULT_WINDOW_WIDTH = 900
+const DEFAULT_WINDOW_HEIGHT = 600
+
+/**
+ * Abre (o reutiliza) una ventana independiente del navegador con Street View.
+ *
+ * Si ya hay una ventana abierta se la redirige, lo que ademas evita el bloqueo de emergentes
+ * en las ubicaciones siguientes. Devuelve `null` cuando el navegador bloquea la apertura,
+ * para que la interfaz pueda ofrecer una alternativa.
+ */
+export function openStreetViewWindow (
+  url: string,
+  size?: { width?: number, height?: number },
+  existing?: Window | null
+): Window | null {
+  if (existing && !existing.closed) {
+    try {
+      // `location.replace` y `focus` son de los pocos miembros accesibles entre origenes.
+      existing.location.replace(url)
+      existing.focus()
+      return existing
+    } catch {
+      // Si el navegador lo impide, se abre una ventana nueva mas abajo.
+    }
+  }
+
+  const requestedWidth = Number(size?.width)
+  const requestedHeight = Number(size?.height)
+  const width = Math.max(320, Math.round(requestedWidth > 0 ? requestedWidth : DEFAULT_WINDOW_WIDTH))
+  const height = Math.max(240, Math.round(requestedHeight > 0 ? requestedHeight : DEFAULT_WINDOW_HEIGHT))
+  // Se centra respecto a la ventana de la aplicacion, no respecto a la pantalla completa.
+  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2))
+  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2))
+  const features = `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+
+  const opened = window.open(url, STREET_VIEW_WINDOW_NAME, features)
+  if (opened) opened.focus()
+  return opened
+}
+
 /** Abre una URL externa en una pestana nueva sin dar acceso a `window.opener`. */
 export function openExternal (url: string): void {
   const opened = window.open(url, '_blank', 'noopener,noreferrer')

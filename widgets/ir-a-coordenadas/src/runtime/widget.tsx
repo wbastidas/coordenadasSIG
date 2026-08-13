@@ -9,7 +9,10 @@ import {
   type Extent, type ParseOptions
 } from './utils/coordinate-parser'
 import { WGS84_WKID, buildMarkerSymbol, buildSpatialReference, loadModules, projectPoint } from './utils/arcgis'
-import { buildGoogleMapsUrl, buildStreetViewEmbedUrl, buildStreetViewPageUrl, openExternal } from './utils/street-view'
+import {
+  buildGoogleMapsUrl, buildStreetViewEmbedUrl, buildStreetViewPageUrl, buildStreetViewWindowUrl,
+  openExternal, openStreetViewWindow
+} from './utils/street-view'
 
 interface ProjectedValue {
   id: string
@@ -195,7 +198,9 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
   const [errorKey, setErrorKey] = React.useState<string>(null)
   const [busy, setBusy] = React.useState(false)
   const [streetViewOpen, setStreetViewOpen] = React.useState(false)
+  const [popupBlocked, setPopupBlocked] = React.useState(false)
 
+  const streetViewWindowRef = React.useRef<Window | null>(null)
   const graphicsRef = React.useRef<__esri.Graphic[]>([])
   const mapViewRef = React.useRef<JimuMapView>(null)
   mapViewRef.current = jimuMapView
@@ -240,6 +245,34 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
     () => (streetViewConfig ? streetViewConfig.asMutable() : undefined),
     [streetViewConfig]
   )
+
+  /**
+   * Muestra Street View en la ubicacion segun el modo configurado.
+   *
+   * En el modo de ventana independiente se reutiliza siempre la misma ventana: ademas de no
+   * llenar el escritorio de ventanas, evita el bloqueo de emergentes en las busquedas siguientes.
+   */
+  const showStreetView = React.useCallback((lat: number, lon: number) => {
+    const mode = streetViewConfig?.mode ?? StreetViewMode.PopupWindow
+
+    if (mode === StreetViewMode.Modal) {
+      setStreetViewOpen(true)
+      return
+    }
+
+    if (mode === StreetViewMode.NewTab) {
+      openExternal(buildStreetViewPageUrl(lat, lon, streetViewOptions))
+      return
+    }
+
+    const opened = openStreetViewWindow(
+      buildStreetViewWindowUrl(lat, lon, streetViewOptions),
+      { width: streetViewOptions?.windowWidth, height: streetViewOptions?.windowHeight },
+      streetViewWindowRef.current
+    )
+    streetViewWindowRef.current = opened
+    setPopupBlocked(!opened)
+  }, [streetViewConfig, streetViewOptions])
 
   /**
    * Punto de entrada unico: recibe siempre grados decimales WGS 84, mueve el mapa,
@@ -303,6 +336,13 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
         !isInsideExtent(lat, lon, extent ? extent.asMutable() : null)
 
       setResult({ lat, lon, projected, outsideExtent, swapped })
+
+      // Se abre solo si asi se configuro o si la ventana ya esta abierta, para que siga
+      // al punto nuevo en lugar de quedarse mostrando el anterior.
+      const windowAlreadyOpen = streetViewWindowRef.current != null && !streetViewWindowRef.current.closed
+      if (streetViewEnabled && (config?.streetView?.autoOpen || windowAlreadyOpen)) {
+        showStreetView(lat, lon)
+      }
     } catch (error) {
       console.error('[ir-a-coordenadas] No se pudo ubicar la coordenada', error)
       setErrorKey('errorProjection')
@@ -310,7 +350,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
     } finally {
       setBusy(false)
     }
-  }, [clearGraphics, config, coordinateSystems, translate])
+  }, [clearGraphics, config, coordinateSystems, showStreetView, streetViewEnabled, translate])
 
   /** Convierte X/Y del sistema elegido a grados decimales y delega en `locate`. */
   const locateFromProjected = React.useCallback(async (x: number, y: number, system: CoordinateSystem) => {
@@ -399,6 +439,13 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
     clearGraphics()
     setResult(null)
     setErrorKey(null)
+    setPopupBlocked(false)
+    setStreetViewOpen(false)
+    // El panorama quedaria mostrando un punto que ya no existe en el mapa.
+    if (streetViewWindowRef.current && !streetViewWindowRef.current.closed) {
+      streetViewWindowRef.current.close()
+    }
+    streetViewWindowRef.current = null
     setXValue('')
     setYValue('')
     setLatValue('')
@@ -410,13 +457,8 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
   }, [clearGraphics])
 
   const handleStreetView = React.useCallback(() => {
-    if (!result) return
-    if (streetViewConfig?.mode === StreetViewMode.Modal) {
-      setStreetViewOpen(true)
-      return
-    }
-    openExternal(buildStreetViewPageUrl(result.lat, result.lon, streetViewOptions))
-  }, [result, streetViewConfig, streetViewOptions])
+    if (result) showStreetView(result.lat, result.lon)
+  }, [result, showStreetView])
 
   const handleKeyDown = React.useCallback((event: React.KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -596,6 +638,29 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
 
       {result?.swapped && <Message type="info" text={translate('infoSwapped')} />}
 
+      {popupBlocked && result && (
+        <React.Fragment>
+          <Message
+            type="warning"
+            text={translate('warningPopupBlocked')}
+            closeLabel={translate('close')}
+            onClose={() => { setPopupBlocked(false) }}
+          />
+          <div className="actions">
+            <Button
+              type="secondary"
+              size="sm"
+              onClick={() => {
+                openExternal(buildStreetViewPageUrl(result.lat, result.lon, streetViewOptions))
+                setPopupBlocked(false)
+              }}
+            >
+              {translate('openInGoogleStreetView')}
+            </Button>
+          </div>
+        </React.Fragment>
+      )}
+
       {result && config?.showResultPanel !== false && (
         <div className="result-panel">
           <h4>{translate('resultTitle')}</h4>
@@ -639,7 +704,7 @@ export default function Widget (props: AllWidgetProps<IMConfig>) {
         </div>
       )}
 
-      {streetViewEnabled && result && (
+      {streetViewEnabled && result && streetViewConfig?.mode === StreetViewMode.Modal && (
         <Modal isOpen={streetViewOpen} size="lg" centered toggle={() => { setStreetViewOpen(false) }}>
           <ModalHeader toggle={() => { setStreetViewOpen(false) }}>
             {translate('streetViewTitle')}
