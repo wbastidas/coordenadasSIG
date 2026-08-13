@@ -1,0 +1,7 @@
+{
+  "name": "coordenadas-sig",
+  "type": "exb-web-extension-repo",
+  "description": "Extensiones de ArcGIS Experience Builder para navegacion por coordenadas (Ecuador).",
+  "copyright": "",
+  "license": "http://www.apache.org/licenses/LICENSE-2.0"
+}
